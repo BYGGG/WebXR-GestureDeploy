@@ -1,0 +1,54 @@
+<html>
+<head>
+    <title>Three.js WebXR Hand Tracking</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Import Map for Three.js modules -->
+    <script type="importmap">
+        {
+          "imports": {
+            "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+          }
+        }
+    </script>
+
+    <!-- Include ONNX Runtime Web via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+
+    <!-- Your styles and scripts -->
+    <link rel="stylesheet" href="default.css">
+    <script type="module" src="./default.js"></script>
+</head>
+<body>
+<pre id="pos"></pre>
+<div id="debug" style="position:fixed; top:0; left:0; background:rgba(0,0,0,0.8); color:lime; font-size:12px; padding:10px; max-height:25vh; overflow-y:auto; width:100%; z-index:9999; font-family:monospace; pointer-events:none;"></div>
+<script>
+  const debugEl = document.getElementById('debug');
+  const origLog = console.log;
+  const origError = console.error;
+  const origWarn = console.warn;
+  console.log = function(...args) {
+    debugEl.innerHTML += args.join(' ') + '<br>';
+    debugEl.scrollTop = debugEl.scrollHeight;
+    origLog.apply(console, args);
+  };
+  console.error = function(...args) {
+    debugEl.innerHTML += '<span style="color:red">[ERROR] ' + args.join(' ') + '</span><br>';
+    debugEl.scrollTop = debugEl.scrollHeight;
+    origError.apply(console, args);
+  };
+  console.warn = function(...args) {
+    debugEl.innerHTML += '<span style="color:yellow">[WARN] ' + args.join(' ') + '</span><br>';
+    debugEl.scrollTop = debugEl.scrollHeight;
+    origWarn.apply(console, args);
+  };
+  window.onerror = function(msg, url, line) {
+    debugEl.innerHTML += '<span style="color:red">[UNCAUGHT] ' + msg + ' (line ' + line + ')</span><br>';
+  };
+  window.addEventListener('unhandledrejection', function(e) {
+    debugEl.innerHTML += '<span style="color:red">[PROMISE] ' + e.reason + '</span><br>';
+  });
+</script>
+</body>
+</html>
