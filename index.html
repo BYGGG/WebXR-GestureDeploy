@@ -22,33 +22,40 @@
 </head>
 <body>
 <pre id="pos"></pre>
-<div id="debug" style="position:fixed; top:0; left:0; background:rgba(0,0,0,0.8); color:lime; font-size:12px; padding:10px; max-height:25vh; overflow-y:auto; width:100%; z-index:9999; font-family:monospace; pointer-events:none;"></div>
+<div id="debug" style="position:fixed; top:0; left:0; background:rgba(0,0,0,0.8); color:lime; font-size:12px; padding:10px; max-height:25vh; overflow-y:auto; width:100%; z-index:9999; font-family:monospace; pointer-events:none; display:none;"></div>
 <script>
-  const debugEl = document.getElementById('debug');
-  const origLog = console.log;
-  const origError = console.error;
-  const origWarn = console.warn;
-  console.log = function(...args) {
-    debugEl.innerHTML += args.join(' ') + '<br>';
-    debugEl.scrollTop = debugEl.scrollHeight;
-    origLog.apply(console, args);
-  };
-  console.error = function(...args) {
-    debugEl.innerHTML += '<span style="color:red">[ERROR] ' + args.join(' ') + '</span><br>';
-    debugEl.scrollTop = debugEl.scrollHeight;
-    origError.apply(console, args);
-  };
-  console.warn = function(...args) {
-    debugEl.innerHTML += '<span style="color:yellow">[WARN] ' + args.join(' ') + '</span><br>';
-    debugEl.scrollTop = debugEl.scrollHeight;
-    origWarn.apply(console, args);
-  };
-  window.onerror = function(msg, url, line) {
-    debugEl.innerHTML += '<span style="color:red">[UNCAUGHT] ' + msg + ' (line ' + line + ')</span><br>';
-  };
-  window.addEventListener('unhandledrejection', function(e) {
-    debugEl.innerHTML += '<span style="color:red">[PROMISE] ' + e.reason + '</span><br>';
-  });
+  // The in-page debug overlay is opt-in. Append &debug=1 to the URL (e.g.
+  // /WebDeploy/?project=X&participant=Y&debug=1) to mirror console output
+  // onto the page. Without that flag, the overlay stays hidden and console
+  // methods are left untouched — normal sessions are clean.
+  if (new URLSearchParams(window.location.search).get('debug') === '1') {
+    const debugEl = document.getElementById('debug');
+    debugEl.style.display = 'block';
+    const origLog = console.log;
+    const origError = console.error;
+    const origWarn = console.warn;
+    console.log = function(...args) {
+      debugEl.innerHTML += args.join(' ') + '<br>';
+      debugEl.scrollTop = debugEl.scrollHeight;
+      origLog.apply(console, args);
+    };
+    console.error = function(...args) {
+      debugEl.innerHTML += '<span style="color:red">[ERROR] ' + args.join(' ') + '</span><br>';
+      debugEl.scrollTop = debugEl.scrollHeight;
+      origError.apply(console, args);
+    };
+    console.warn = function(...args) {
+      debugEl.innerHTML += '<span style="color:yellow">[WARN] ' + args.join(' ') + '</span><br>';
+      debugEl.scrollTop = debugEl.scrollHeight;
+      origWarn.apply(console, args);
+    };
+    window.onerror = function(msg, url, line) {
+      debugEl.innerHTML += '<span style="color:red">[UNCAUGHT] ' + msg + ' (line ' + line + ')</span><br>';
+    };
+    window.addEventListener('unhandledrejection', function(e) {
+      debugEl.innerHTML += '<span style="color:red">[PROMISE] ' + e.reason + '</span><br>';
+    });
+  }
 </script>
 </body>
 </html>

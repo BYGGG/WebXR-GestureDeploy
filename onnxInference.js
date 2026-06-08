@@ -13,19 +13,62 @@ export class OnnxInference {
 
         this.model = null;
         this.modelLoaded = false;
+        // Filled in by detectInputShape() once the model is loaded — either
+        // [1, T, F] (rank-3, used by the bundled CNN / typical LSTMs) or
+        // [1, 1, T, F] (rank-4, used by 2D-CNN models trained on the
+        // skeleton-as-image preprocessing). We cache it so every inference
+        // uses the right shape without re-probing.
+        this.inputShape = null;
+        this.featureLength = 350; // 2 hands × 25 joints × 7 features (pos+quat)
     }
 
     async loadModel() {
-        // Update with the actual path to the ONNX model
-        const modelUrl = './onnx/CNN.onnx';
+        // If ?project=X is in the URL, fetch that project's uploaded model
+        // from the portal (one model per project). Otherwise fall back to
+        // the bundled CNN — handy for direct visits without the portal.
+        const params = new URLSearchParams(window.location.search);
+        const project = params.get('project');
+        const modelUrl = project
+            ? `/portal/models/${encodeURIComponent(project)}/model.onnx`
+            : './onnx/CNN.onnx';
 
         try {
             this.model = await ort.InferenceSession.create(modelUrl);
+            console.log(`ONNX model loaded successfully from ${modelUrl}`);
+            await this.detectInputShape();
             this.modelLoaded = true;
-            console.log('ONNX model loaded successfully.');
         } catch (error) {
-            console.error('Failed to load ONNX model:', error);
+            console.error(`Failed to load ONNX model from ${modelUrl}:`, error);
         }
+    }
+
+    // Probe the loaded model with a zero-tensor to figure out the expected
+    // input rank. Tries rank-4 first (newer 2D-CNN style) then rank-3 (older
+    // CNN / LSTM style). The first one that doesn't throw wins, and the shape
+    // is cached for the rest of the session.
+    async detectInputShape() {
+        const T = this.windowSize;
+        const F = this.featureLength;
+        const flat = new Float32Array(T * F); // all zeros
+        const candidates = [
+            [1, 1, T, F],
+            [1, T, F]
+        ];
+        const inputName = this.model.inputNames[0];
+
+        for (const shape of candidates) {
+            try {
+                const tensor = new ort.Tensor('float32', flat, shape);
+                await this.model.run({ [inputName]: tensor });
+                this.inputShape = shape;
+                console.log(`Detected input shape: [${shape.join(', ')}]`);
+                return;
+            } catch (e) {
+                // try next candidate
+            }
+        }
+        console.error('Could not determine model input shape from candidates: ' +
+            candidates.map(s => `[${s.join(',')}]`).join(' or '));
     }
 
     collectJointData(leftHand, rightHand) {
@@ -250,11 +293,15 @@ export class OnnxInference {
             // Normalize the window data
             preprocessedWindow = preprocessedWindow.map(row => this.normalizeData(row));
 
-            // Flatten and create tensor
+            // Use the input shape detected at model load (rank-4 for 2D-CNN
+            // style models, rank-3 for LSTM / older CNN). The underlying flat
+            // float buffer is identical in either case; only the descriptor
+            // changes, so no data transpose is needed.
+            const shape = this.inputShape || [1, this.windowSize, preprocessedWindow[0].length];
             const inputTensor = new ort.Tensor(
                 'float32',
                 Float32Array.from(preprocessedWindow.flat()),
-                [1, this.windowSize, preprocessedWindow[0].length]
+                shape
             );
 
             // Run inference

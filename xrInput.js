@@ -56,9 +56,11 @@ export class XrInput {
                         'Paper', 'Rock', 'Scissors'
                     ];
     
-                    // Prepare prediction text
+                    // Prepare prediction text. If the model emits a class index
+                    // beyond classNames.length, fall back to "Class N" instead
+                    // of printing "undefined".
                     const topPredictions = topIndices.map((idx, i) => {
-                        const className = classNames[idx];
+                        const className = classNames[idx] ?? `Class ${idx}`;
                         const probability = topProbabilities[i];
                         return `${className} (${(probability * 100).toFixed(1)}%)`;
                     });
